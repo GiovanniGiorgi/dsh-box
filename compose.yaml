@@ -1,0 +1,26 @@
+# Per `podman compose` / podman-compose. Per un servizio systemd usa dsh.container.
+services:
+  dsh:
+    build:
+      context: .
+      dockerfile: Containerfile
+      args:
+        # Versione npm di @deepseek-ai/dsh o etichetta (latest, next, alpha).
+        # Per una build sempre aggiornata e senza cache usa ./build.sh.
+        DSH_VERSION: latest
+    image: localhost/dsh-box:latest
+    env_file: .env
+    ports:
+      # <porta sull'host>:<porta di Caddy nel container>
+      - "8080:8080"
+    volumes:
+      # Configurazione, sessioni e credenziali di dsh (/data/dsh) e certificati di Caddy (/data/caddy).
+      - dsh-data:/data
+      # Cartella di lavoro dell'agente; :Z per SELinux (Fedora/RHEL).
+      - ./workspace:/workspace:Z
+    # Rootless: l'utente dsh del container corrisponde al tuo utente sull'host.
+    userns_mode: "keep-id:uid=1000,gid=1000"
+    restart: unless-stopped
+
+volumes:
+  dsh-data:

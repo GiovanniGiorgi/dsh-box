@@ -1,0 +1,15 @@
+# Real credentials (compose uses env_file: .env): never in git.
+.env
+
+# Agent workspace bind mount used by compose.yaml.
+workspace/
+
+# Upstream dsh source cloned for the hardening (its own repo, NOT tracked here).
+# Reproducible with:  bash hardening/fetch-dsh.sh   (clones the official repo and
+# checks out the pinned tag), then hardening/APPLY.sh re-applies the stages. The
+# pin lives at the top of hardening/fetch-dsh.sh. See HARDENING-BUILD.md §3.2.
+/dsh/
+
+# Python bytecode (from hardening/*.py)
+__pycache__/
+*.pyc

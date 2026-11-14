@@ -1,0 +1,9 @@
+# Ignore everything in the build context...
+*
+# ...except what the Containerfiles COPY:
+#   container/  -> Caddyfile + entrypoint (both images)
+#   hardening/  -> removal scripts (canonical Containerfile)
+#   dsh/        -> pinned source clone (canonical Containerfile, COPY'd in + checked out)
+!container/
+!hardening/
+!dsh/

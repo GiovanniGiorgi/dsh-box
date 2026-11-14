@@ -1,0 +1,78 @@
+# Caddy davanti a dsh. Tutte le {$VAR} sono sostituite all'avvio dalle
+# variabili d'ambiente impostate da docker-entrypoint.
+#
+# Caddy è l'unico cancello: password + controllo Origin. Verso dsh ogni
+# richiesta arriva come locale, così dsh accetta qualunque nome o IP con cui
+# il browser raggiunge il container (LAN intera, dominio dietro un proxy).
+
+{
+	admin off
+	# Niente installazione della CA interna nel trust store del container.
+	skip_install_trust
+	{$CADDY_GLOBAL_OPTIONS}
+}
+
+(dsh_headers) {
+	header_up Host 127.0.0.1:3080
+	header_up Origin http://127.0.0.1:3080
+}
+
+(dsh_upstream) {
+	reverse_proxy 127.0.0.1:3080 {
+		import dsh_headers
+		# dsh ascolta in HTTP: sulle richieste HTTPS il cookie va marcato Secure.
+		header_down Set-Cookie "^(.*)$" "$1{dsh_cookie_secure}"
+	}
+}
+
+# Uno o più indirizzi separati da virgola, es. ":8080" o "dsh.esempio.it, :8080".
+{$SITE_ADDRESS} {
+	# HTTPS servito da Caddy o dichiarato da un reverse proxy esterno.
+	map "{http.request.scheme} {http.request.header.X-Forwarded-Proto}" {dsh_cookie_secure} {
+		~https "; Secure"
+		default ""
+	}
+
+	basic_auth {
+		{$AUTH_USER} {$AUTH_PASSWORD_HASH}
+	}
+
+	route {
+		# Protezione dalle richieste cross-site: un Origin, se presente, deve
+		# essere l'indirizzo stesso della pagina (Host o X-Forwarded-Host).
+		@foreign_origin {
+			header Origin *
+			not expression `{http.request.header.Origin} in ["http://" + {http.request.hostport}, "https://" + {http.request.hostport}, "http://" + {http.request.header.X-Forwarded-Host}, "https://" + {http.request.header.X-Forwarded-Host}]`
+		}
+		respond @foreign_origin "origine non consentita" 403
+
+		# Forza il passaggio del token di avvio (es. dopo un cookie scaduto).
+		handle /login {
+			# `*` serve: un primo argomento che inizia con / sarebbe letto come matcher.
+			redir * /?token={$DSH_LAUNCH_TOKEN} 302
+		}
+
+		# Pagina principale senza cookie di sessione valido: dsh risponde 401 e
+		# Caddy, a utente già autenticato, fa lo scambio del token di avvio.
+		@index {
+			method GET
+			path / /index.html
+			not query token=*
+		}
+		handle @index {
+			reverse_proxy 127.0.0.1:3080 {
+				import dsh_headers
+				@unauthorized status 401
+				handle_response @unauthorized {
+					redir * /?token={$DSH_LAUNCH_TOKEN} 302
+				}
+			}
+		}
+
+		handle {
+			import dsh_upstream
+		}
+	}
+
+	{$CADDY_SITE_OPTIONS}
+}

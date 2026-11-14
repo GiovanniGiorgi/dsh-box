@@ -1,0 +1,89 @@
+# dsh-box — SOFT variant. DeepSeek Harness (dsh) Web UI installed from npm,
+# published only through Caddy with HTTP Basic auth. For Podman/Buildah.
+#
+#   browser ──► Caddy :8080 (basic auth, optional TLS) ──► dsh 127.0.0.1:3080
+#
+# dsh listens on loopback only inside the container: the only exposed port is
+# Caddy's.
+#
+# This is the "soft" image: the telemetry/exfiltration code is NOT removed from
+# the binary, it is only DISABLED through environment variables
+# (DSH_TELEMETRY_DISABLED=1 and DSH_PRODUCT_ANALYTICS_OTLP_URL). The DeepSeek
+# endpoints stay at their npm defaults. It is the quick-release channel: no
+# source audit, built in one stage from the npm package.
+# For the audited, egress-zero image built from source, use ./Containerfile.
+#
+# Build (quick channel; floating tag only — no version tag, no :latest):
+#   ./build.sh npm
+# or manually:
+#   podman build -f Containerfile.npm --build-arg DSH_VERSION=latest \
+#     -t localhost/dsh-box:npm-latest .
+
+ARG NODE_VERSION=24
+ARG CADDY_VERSION=latest
+
+FROM docker.io/library/caddy:${CADDY_VERSION} AS caddy
+
+FROM docker.io/library/node:${NODE_VERSION}-bookworm-slim
+
+# npm version of @deepseek-ai/dsh: a label (latest, next, alpha) or an exact
+# version. The soft channel defaults to the npm "latest" label so it releases
+# fast; pin it with --build-arg DSH_VERSION=<version> when you need a build that
+# is reproducible. See ./Containerfile for the pinned, audited egress-zero image.
+ARG DSH_VERSION=latest
+
+LABEL org.opencontainers.image.title="dsh-box (npm, soft)" \
+      org.opencontainers.image.description="DeepSeek Harness Web UI behind Caddy, telemetry disabled via env" \
+      org.opencontainers.image.source="https://github.com/deepseek-ai/deepseek-harness" \
+      org.opencontainers.image.version="${DSH_VERSION}"
+
+# Tools available to the agent and to the startup process.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      bash ca-certificates curl git jq less libcap2-bin openssh-client \
+      procps python3 ripgrep tini unzip \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
+# Lets Caddy (non-root user) listen on 80/443 in domain mode.
+RUN setcap cap_net_bind_service=+ep /usr/bin/caddy
+
+# The base image's `node` user (uid 1000) becomes the service user.
+RUN usermod -l dsh -d /home/dsh -m node && groupmod -n dsh node \
+ && mkdir -p /data/dsh /data/caddy /workspace \
+ && chown -R dsh:dsh /data /workspace
+
+# dsh from npm (already-compiled Web UI and prebuilt Landlock launcher) into
+# /opt/dsh, owned by the service user. pnpm stays available to the agent.
+# npm 11 runs only the authorized install scripts: those the dsh repository
+# enables in pnpm-workspace.yaml (node-pty, koffi) plus dsh's postinstall that
+# fixes the node-pty helper.
+RUN npm install -g --prefix /opt/dsh \
+      --allow-scripts=@deepseek-ai/dsh-subprocess-local,node-pty,koffi \
+      "@deepseek-ai/dsh@${DSH_VERSION}" \
+ && ln -s /opt/dsh/bin/dsh /usr/local/bin/dsh \
+ && chown -R dsh:dsh /opt/dsh \
+ && npm install -g pnpm \
+ && npm cache clean --force
+
+COPY container/Caddyfile /etc/caddy/Caddyfile
+COPY container/entrypoint.sh /usr/local/bin/docker-entrypoint
+# Normalize line endings in case the files come from a Windows checkout.
+RUN sed -i 's/\r$//' /etc/caddy/Caddyfile /usr/local/bin/docker-entrypoint \
+ && chmod 0755 /usr/local/bin/docker-entrypoint
+
+# Soft protection: telemetry disabled via env only (see the header).
+ENV DSH_HOME=/data/dsh \
+    SITE_ADDRESS=:8080 \
+    AUTH_USER=admin \
+    DSH_TELEMETRY_DISABLED=1 \
+    DSH_PRODUCT_ANALYTICS_OTLP_URL=http://127.0.0.1:1/
+
+USER dsh
+WORKDIR /workspace
+VOLUME ["/data", "/workspace"]
+
+# 8080: default (HTTP). 80/443: only with SITE_ADDRESS set to a domain.
+EXPOSE 8080 80 443
+
+ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/bin/docker-entrypoint"]

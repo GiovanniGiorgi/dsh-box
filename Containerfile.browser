@@ -1,0 +1,36 @@
+# dsh-box — headless-browser variant of the canonical image. Adds Debian
+# Chromium and fonts on top of the main image (which stays light).
+#
+#   podman build --no-cache -f Containerfile.browser \
+#     -t localhost/dsh-box:browser .
+#
+# (No --pull=always here: the FROM points at localhost/, which has no remote
+# registry to re-pull from.)
+#
+# It layers on the canonical, egress-zero image (localhost/dsh-box:latest), so
+# the hardened guarantees carry over; build that first (./build.sh + promote).
+#
+# Needed for the official "browser-use" integration (Playwright MCP provider),
+# which is mounted in the profile and points at /usr/local/bin/chromium-headless.
+# Requires @deepseek-ai/dsh >= 0.2.2-rc.1 in the main image.
+#
+# Entrypoint, user, volumes and ports are inherited unchanged from the main image.
+
+FROM localhost/dsh-box:latest
+
+USER root
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      chromium fonts-liberation fonts-noto-color-emoji \
+ && rm -rf /var/lib/apt/lists/*
+
+# Wrapper: inside a rootless container Chromium's own sandbox cannot work (the
+# setuid helper is inert on a nosuid rootfs, the nested user namespace is
+# blocked) and /dev/shm is small, so both flags are mandatory. The official
+# provider does not expose launch flags, but it does expose executablePath:
+# point it here.
+RUN printf '#!/bin/sh\nexec /usr/bin/chromium --no-sandbox --disable-dev-shm-usage "$@"\n' \
+      > /usr/local/bin/chromium-headless \
+ && chmod 0755 /usr/local/bin/chromium-headless
+
+USER dsh

@@ -1,0 +1,35 @@
+# Quadlet: DeepSeek Harness come servizio systemd (Podman rootless).
+#
+# Installazione (utente normale, non root):
+#   mkdir -p ~/.config/containers/systemd ~/.config/dsh ~/dsh-workspace
+#   cp dsh.container ~/.config/containers/systemd/
+#   cp .env.example ~/.config/dsh/dsh.env      # e compilalo
+#   systemctl --user daemon-reload
+#   systemctl --user start dsh
+#   loginctl enable-linger "$USER"             # resta attivo anche senza login
+
+[Unit]
+Description=DeepSeek Harness (Web UI dietro Caddy)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=localhost/dsh-box:latest
+ContainerName=dsh
+PublishPort=8080:8080
+EnvironmentFile=%h/.config/dsh/dsh.env
+# Stato di dsh e certificati di Caddy. Togli la riga per un avvio senza persistenza.
+Volume=dsh-data:/data
+# Cartella di lavoro dell'agente; :Z per SELinux (Fedora/RHEL).
+Volume=%h/dsh-workspace:/workspace:Z
+# L'utente dsh (uid 1000) del container corrisponde al tuo utente sull'host,
+# così i file nel workspace restano tuoi.
+UserNS=keep-id:uid=1000,gid=1000
+
+[Service]
+Restart=always
+# Il primo avvio inizializza il profilo di dsh.
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target
