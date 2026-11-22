@@ -2,7 +2,7 @@
 # Re-applies the hardening to the ./dsh clone at the pinned tag. Idempotent and fail-loud.
 # Usage (from the dsh-box root):  bash hardening/APPLY.sh
 set -euo pipefail
-PIN="${DSH_PIN:-dsh-v0.2.2-rc.2}"
+PIN="${DSH_PIN:-dsh-v0.2.2-rc.5}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DSH="$ROOT/dsh"
 [ -d "$DSH/.git" ] || { echo "MISSING ./dsh — run: bash hardening/fetch-dsh.sh"; exit 1; }

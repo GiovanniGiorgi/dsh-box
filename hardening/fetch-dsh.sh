@@ -13,7 +13,7 @@ set -euo pipefail
 
 # --- pinned version (edit this) ---
 REPO="${DSH_REPO:-https://github.com/deepseek-ai/deepseek-harness}"
-PIN="${DSH_PIN:-dsh-v0.2.2-rc.2}"     # audited version from the study: 0.2.2-rc.2
+PIN="${DSH_PIN:-dsh-v0.2.2-rc.5}"     # re-audited 2026-11-22, see AUDIT-RC5.md
 # ---------------------------------
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

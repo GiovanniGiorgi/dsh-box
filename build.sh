@@ -26,7 +26,7 @@
 #   CADDY_VERSION  caddy image tag      (default: latest)
 #   NODE_VERSION   Node major version   (default: 24)
 #   DSH_PIN        source tag for the canonical build
-#                  (default: dsh-v0.2.2-rc.2; keep it in sync with hardening/fetch-dsh.sh)
+#                  (default: dsh-v0.2.2-rc.5; keep it in sync with hardening/fetch-dsh.sh)
 #   DSH_VERSION    npm label/version for the npm build (default: latest)
 #
 # promote (smoke test) overrides:
@@ -43,7 +43,7 @@ set -euo pipefail
 IMAGE="${IMAGE:-localhost/dsh-box}"
 CADDY_VERSION="${CADDY_VERSION:-latest}"
 NODE_VERSION="${NODE_VERSION:-24}"
-DSH_PIN="${DSH_PIN:-dsh-v0.2.2-rc.2}"
+DSH_PIN="${DSH_PIN:-dsh-v0.2.2-rc.5}"
 DSH_VERSION="${DSH_VERSION:-latest}"
 dir="$(cd "$(dirname "$0")" && pwd)"
 

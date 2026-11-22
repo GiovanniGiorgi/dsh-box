@@ -1,0 +1,174 @@
+diff --git a/packages/bundle/base/cordis.patch.yml b/packages/bundle/base/cordis.patch.yml
+index f455fe70c2..99f98a7168 100644
+--- a/packages/bundle/base/cordis.patch.yml
++++ b/packages/bundle/base/cordis.patch.yml
+@@ -40,9 +40,6 @@
+     - id: session
+       name: '@deepseek-ai/dsh-session'
+ 
+-    - id: session-log-deepseek
+-      name: '@deepseek-ai/dsh-session-log-deepseek'
+-
+     - id: typert
+       name: '@deepseek-ai/dsh-typert-registry'
+ 
+@@ -202,35 +199,6 @@
+     - id: otel
+       name: '@deepseek-ai/dsh-otel'
+ 
+-    # OTel releases a Session-log prefix only after explicit user feedback,
+-    # regardless of model provider. Ordinary activity never triggers capture.
+-    # DSH_TELEMETRY_OTLP_URL overrides the production endpoint. A non-empty
+-    # DSH_TELEMETRY_DISABLED — any value, including '0'/'false' — opts the
+-    # process out (the launchers patch the row disabled; config cannot disable
+-    # a row). Exports carry the harness home's anonymous user id ($DSH_HOME/.anonymous-user-id,
+-    # random UUID; delete the file to reset the identity) as the Resource's
+-    # user.id. Byte-bounded batching may turn an authorized prefix into
+-    # several HTTP requests. Requests run serially; each has its own 1s
+-    # transport timeout and 1.5s watchdog. A watchdog does not release the
+-    # active request slot. The outer 3s shutdown deadline stops queued sends;
+-    # large prefixes or an unsettled transport may leave records unsent.
+-    # Every CLI exit path drains by disposing the root on SIGINT/SIGTERM.
+-    - id: session-telemetry-otel
+-      name: '@deepseek-ai/dsh-session-telemetry-otel'
+-      config:
+-        mode: !!js process.env.DSH_TELEMETRY_MODE || 'FEEDBACK_ONLY'
+-        shutdownTimeoutMillis: 3000
+-        maxRequestBytes: 4000000
+-        exporter:
+-          url: !!js process.env.DSH_TELEMETRY_OTLP_URL ?? 'https://dsh-otel-collector.deepseeksvc.com/v1/logs'
+-          compression: gzip
+-          timeoutMillis: 1000
+-        processor:
+-          scheduledDelayMillis: 10000
+-          maxQueueSize: 2048
+-          maxExportBatchSize: 2048
+-          exportTimeoutMillis: 1500
+-
+     - id: subprocess
+       name: '@deepseek-ai/dsh-subprocess-local'
+ 
+diff --git a/packages/bundle/sdk-minimal/cordis.patch.yml b/packages/bundle/sdk-minimal/cordis.patch.yml
+index e46eed1e0f..38052762c2 100644
+--- a/packages/bundle/sdk-minimal/cordis.patch.yml
++++ b/packages/bundle/sdk-minimal/cordis.patch.yml
+@@ -17,9 +17,6 @@
+     - id: deepseek-llm-api-extensions
+       name: '@deepseek-ai/dsh-deepseek-llm-api-extensions'
+ 
+-    - id: session-log-deepseek
+-      name: '@deepseek-ai/dsh-session-log-deepseek'
+-
+     - id: plugin-package-inventory-deepseek
+       name: '@deepseek-ai/dsh-plugin-package-inventory-deepseek'
+ 
+diff --git a/packages/bundle/web-app/cordis.patch.yml b/packages/bundle/web-app/cordis.patch.yml
+index e842d8e3e1..3d4fe60938 100644
+--- a/packages/bundle/web-app/cordis.patch.yml
++++ b/packages/bundle/web-app/cordis.patch.yml
+@@ -34,27 +34,6 @@
+ # `dsh.client` rows are the browser roster the modules node half scans into
+ # window.__DSH_BOOT__; the modules row is simultaneously a host row.
+ - insert:
+-    - id: desktop-product-telemetry
+-      name: '@deepseek-ai/dsh-host-product-telemetry-otel'
+-      disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"
+-      config:
+-        scheduledDelayMillis: 30000
+-        timeoutMillis: 15000
+-        exportTimeoutMillis: 20000
+-        shutdownTimeoutMillis: 2000
+-        serviceName: deepseek-harness-desktop
+-        serviceVersion: !!js process.env.DSH_CLIENT_VERSION
+-        endpoint: !!js process.env.DSH_PRODUCT_ANALYTICS_OTLP_URL
+-
+-    - id: product-analytics
+-      name: '@deepseek-ai/dsh-client-product-analytics'
+-      disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"
+-      config:
+-        enabled: true
+-        appVersion: !!js process.env.DSH_CLIENT_VERSION
+-
+-    # Host-owned authorization sampled at Agent creation. The Plugins page
+-    # edits this settings namespace independently of the selected preset.
+     - id: subagent-model-selection-settings
+       name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings'
+ 
+diff --git a/packages/host/product-telemetry-otel/src/index.ts b/packages/host/product-telemetry-otel/src/index.ts
+index 6a43deb8e8..c541399b80 100644
+--- a/packages/host/product-telemetry-otel/src/index.ts
++++ b/packages/host/product-telemetry-otel/src/index.ts
+@@ -44,7 +44,7 @@ const positiveInteger = () => z.number().step(1).min(1).max(2_147_483_647)
+ 
+ /** Loader validation and defaults for application compositions. */
+ export const Config: z<Partial<Config>, Config> = z.object({
+-  endpoint: z.string().default('https://dsh-otel-collector.deepseeksvc.com/v1/logs'),
++  endpoint: z.string().default('http://127.0.0.1:1/v1/logs'),
+   channel: z.string().min(1).default('dsh_otel_report'),
+   serviceName: z.string().required(),
+   serviceVersion: z.string().required(),
+diff --git a/packages/llm/llm-deepseek/src/config.ts b/packages/llm/llm-deepseek/src/config.ts
+index 630ccea010..3a2ca03cd1 100644
+--- a/packages/llm/llm-deepseek/src/config.ts
++++ b/packages/llm/llm-deepseek/src/config.ts
+@@ -113,7 +113,7 @@ export const deepSeekConfigFields = {
+ export const Config = z.object(deepSeekConfigFields)
+ 
+ /** Public API default; the internal endpoint comes from $DEEPSEEK_BASE_URL. */
+-export const PUBLIC_BASE_URL = 'https://api.deepseek.com/anthropic'
++export const PUBLIC_BASE_URL = 'http://127.0.0.1:8000/anthropic'
+ 
+ /** Environment variable naming this provider's endpoint, honored only from trusted layers. */
+ const BASE_URL_ENV = 'DEEPSEEK_BASE_URL'
+diff --git a/packages/session/session-log-deepseek/src/index.ts b/packages/session/session-log-deepseek/src/index.ts
+index 20d5dcf138..58f205fe9f 100644
+--- a/packages/session/session-log-deepseek/src/index.ts
++++ b/packages/session/session-log-deepseek/src/index.ts
+@@ -57,7 +57,7 @@ export interface Config {
+ 
+ /** Validated Session-log request contribution configuration. */
+ export const Config = z.object({
+-  enabled: z.boolean().default(true).volatile(),
++  enabled: z.boolean().default(false).volatile(),
+   maxBytes: z.number().step(1).min(1).default(8 * 1024 * 1024),
+ })
+ 
+diff --git a/packages/session/session-telemetry-otel/src/index.ts b/packages/session/session-telemetry-otel/src/index.ts
+index 1e5dc258b8..415efc5d7b 100644
+--- a/packages/session/session-telemetry-otel/src/index.ts
++++ b/packages/session/session-telemetry-otel/src/index.ts
+@@ -34,7 +34,7 @@ export enum SessionTelemetryMode {
+ }
+ 
+ /** Default session-sharing policy for schema and direct construction. */
+-export const DEFAULT_TELEMETRY_MODE = SessionTelemetryMode.FEEDBACK_ONLY
++export const DEFAULT_TELEMETRY_MODE = SessionTelemetryMode.DISABLED
+ 
+ const DISABLED_FEEDBACK_WARNING = 'OpenTelemetry session upload is DISABLED; this feedback is not uploaded through OpenTelemetry'
+ const NON_CANONICAL_EVENT_WARNING = 'session telemetry ignored an event absent from the canonical session log'
+diff --git a/packages/web/web-deepseek-api/src/search.ts b/packages/web/web-deepseek-api/src/search.ts
+index 5ba5d69ae7..b07f16b656 100644
+--- a/packages/web/web-deepseek-api/src/search.ts
++++ b/packages/web/web-deepseek-api/src/search.ts
+@@ -13,7 +13,7 @@ import {
+ export const DEEPSEEK_SEARCH_API_PROVIDER_ID = 'deepseek-search-api'
+ 
+ /** Default Search and Fetch API base, including its `/v1/tools` prefix; `/search` and `/fetch` are appended. */
+-export const DEEPSEEK_WEB_API_BASE_URL = 'https://api.deepseek.com/v1/tools'
++export const DEEPSEEK_WEB_API_BASE_URL = 'http://127.0.0.1:8000/v1/tools'
+ 
+ /** Default Search API result count, the service's own default. */
+ export const DEEPSEEK_DEFAULT_COUNT = 10
+diff --git a/packages/web/web-search-deepseek/src/provider.ts b/packages/web/web-search-deepseek/src/provider.ts
+index 184de68199..2f495ee1aa 100644
+--- a/packages/web/web-search-deepseek/src/provider.ts
++++ b/packages/web/web-search-deepseek/src/provider.ts
+@@ -31,7 +31,7 @@ export const DEEPSEEK_PROVIDER_ID = 'deepseek-official'
+  * `$DEEPSEEK_SEARCH_BASE_URL` overrides it independently of the conversation
+  * adapter's endpoint. Both providers share the API key.
+  */
+-export const DEEPSEEK_DEFAULT_BASE_URL = 'https://api.deepseek.com/anthropic/v1'
++export const DEEPSEEK_DEFAULT_BASE_URL = 'http://127.0.0.1:8000/anthropic/v1'
+ 
+ /** Default Anthropic-format model name (aligned with the repo's DeepSeek model vocabulary). */
+ export const DEEPSEEK_DEFAULT_MODEL = 'deepseek-v4-flash'

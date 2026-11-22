@@ -16,8 +16,8 @@
 # Build (preferred, keeps :latest on the old version until you promote):
 #   ./build.sh
 # Or manually:
-#   podman build -f Containerfile --build-arg DSH_PIN=dsh-v0.2.2-rc.2 \
-#     -t localhost/dsh-box:0.2.2-rc.2 .
+#   podman build -f Containerfile --build-arg DSH_PIN=dsh-v0.2.2-rc.5 \
+#     -t localhost/dsh-box:0.2.2-rc.5 .
 #
 # Hardening stages applied to the source (fail-loud: the build stops if the
 # source structure changed, which is itself an audit event):
@@ -30,13 +30,13 @@
 
 ARG NODE_VERSION=24
 ARG CADDY_VERSION=latest
-ARG DSH_PIN=dsh-v0.2.2-rc.2
+ARG DSH_PIN=dsh-v0.2.2-rc.5
 
 # ---------------------------------------------------------------- stage 1 --
 FROM docker.io/library/node:${NODE_VERSION}-bookworm-slim AS build
 # Re-declared inside the stage: ARGs declared before the first FROM only
 # substitute in FROM lines, they are empty in a stage's RUN/LABEL.
-ARG DSH_PIN=dsh-v0.2.2-rc.2
+ARG DSH_PIN=dsh-v0.2.2-rc.5
 # build-essential: the official build compiles a native N-API addon (native/system flock.c)
 # and node:bookworm-slim ships no C toolchain => 'spawnSync cc ENOENT' without gcc/make.
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -69,7 +69,7 @@ FROM docker.io/library/caddy:${CADDY_VERSION} AS caddy
 FROM docker.io/library/node:${NODE_VERSION}-bookworm-slim
 # Re-declared inside the stage: ARGs declared before the first FROM only
 # substitute in FROM lines, they are empty in a stage's RUN/LABEL.
-ARG DSH_PIN=dsh-v0.2.2-rc.2
+ARG DSH_PIN=dsh-v0.2.2-rc.5
 
 LABEL org.opencontainers.image.title="dsh-box" \
       org.opencontainers.image.description="DeepSeek Harness Web UI behind Caddy (egress-zero, built from source)" \
