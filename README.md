@@ -16,7 +16,7 @@ Two images are provided, both exposing the same runtime surface (drop-in for one
 - **`Containerfile`** — the **canonical, egress-zero** image: `dsh` built **from source** at a pinned tag with the telemetry modules **removed**, channel C cut, and **no DeepSeek endpoint by default** (defaults point at loopback). Recommended.
 - **`Containerfile.npm`** — the **soft**, quick-release image: `dsh` from the npm package `@deepseek-ai/dsh` with telemetry only **disabled via environment variables** (the code is not modified). One stage, no source audit; tagged `localhost/dsh-box:npm-latest`.
 
-Reference docs: [`EGRESS-ZERO.md`](EGRESS-ZERO.md) (applied state), [`AUDIT-TELEMETRIA.md`](AUDIT-TELEMETRIA.md) (evidence), [`HARDENING-BUILD.md`](HARDENING-BUILD.md) (build-from-source recipe and future audit).
+Reference docs: [`EGRESS-ZERO.md`](EGRESS-ZERO.md) (applied state), [`AUDIT-TELEMETRIA.md`](AUDIT-TELEMETRIA.md) (evidence), [`AUDIT-RC5.md`](AUDIT-RC5.md) (re-audit of the current pin), [`HARDENING-BUILD.md`](HARDENING-BUILD.md) (build-from-source recipe and future audit).
 
 ## Contents
 
@@ -30,7 +30,7 @@ Copy the whole project folder onto the server. It contains:
 | `Containerfile.browser` | Optional headless-browser variant (Chromium + fonts), layered on top of the canonical image |
 | `hardening/` | `harden.py` (removes telemetry A/B), `harden-egress.py` (cuts channel C), `harden-no-deepseek-default.py` (default → loopback), `fetch-dsh.sh`, `APPLY.sh`, `patches/` |
 | `EGRESS-ZERO.md` | What was removed/repointed, what remains (visible LLM config) and why |
-| `dsh/` | Clone of the upstream source (pinned to `dsh-v0.2.2-rc.2`), **excluded from git**; this is the source of the hardened build |
+| `dsh/` | Clone of the upstream source (pinned to `dsh-v0.2.2-rc.5`), **excluded from git**; this is the source of the hardened build |
 | `container/Caddyfile` | Password, Origin check, forwarding to `dsh` |
 | `container/entrypoint.sh` | Starts `dsh`, captures its token, then starts Caddy |
 | `dsh.container` | Quadlet unit to run it as a systemd service |
@@ -64,7 +64,7 @@ Build the canonical egress-zero image (`Containerfile`):
 ```bash
 bash hardening/fetch-dsh.sh    # clones ./dsh if missing, checks out the pinned tag
 ./build.sh                     # builds localhost/dsh-box:<version> (does NOT move :latest)
-./build.sh promote 0.2.2-rc.2  # smoke-tests dsh-box-test, confirms, then tags :latest
+./build.sh promote 0.2.2-rc.5  # smoke-tests dsh-box-test, confirms, then tags :latest
 ```
 
 Beyond the code, the durable barrier is the **default-deny network** (Podman
@@ -105,8 +105,9 @@ up with `podman image prune` when you want.
 Environment overrides: `IMAGE` (default `localhost/dsh-box`), `CADDY_VERSION`
 (default `latest`), `NODE_VERSION` (default `24`), `DSH_PIN` (the source tag). The
 pin lives at the top of `hardening/fetch-dsh.sh` and in `Containerfile`
-(`dsh-v0.2.2-rc.2`); the hardening is audited for that tag, so treat a newer tag as
-something to re-audit rather than a drop-in.
+(`dsh-v0.2.2-rc.5`, re-audited in [`AUDIT-RC5.md`](AUDIT-RC5.md)); the hardening is
+audited for that tag, so treat a newer tag as something to re-audit rather than a
+drop-in.
 
 ### Soft: npm quick channel
 

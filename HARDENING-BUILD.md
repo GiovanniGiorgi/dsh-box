@@ -10,7 +10,9 @@
 > (0.2.2-rc.2 in preparazione) e su artefatto npm installato 0.2.1-rc.2.
 > Evidenze puntuali (file:riga) in appendice: `AUDIT-TELEMETRIA.md`.
 
-> **Stato applicato oggi (2026-11-13).** Base pinnata a **`dsh-v0.2.2-rc.2`**. I
+> **Stato applicato oggi (2026-11-22).** Base pinnata a **`dsh-v0.2.2-rc.5`**
+> (riverifica: [`AUDIT-RC5.md`](AUDIT-RC5.md) — canali invariati, script applicati
+> senza modifiche, zero-hit OK; audit originario su `dsh-v0.2.2-rc.2`). I
 > script della §3 vivono in `hardening/` e sono **eseguiti** (`bash hardening/APPLY.sh`,
 > fail-loud), con la patch pinnata in `hardening/patches/`. Rispetto a questa
 > ricetta il progetto aggiunge due passi oltre la rimozione della telemetria (§3.3):
@@ -75,9 +77,9 @@ git, Node >= 24.9.0 (corepack attivo), pnpm 11.28.5 via `corepack enable`
 
 ```bash
 git clone https://github.com/deepseek-ai/deepseek-harness dsh && cd dsh
-git checkout dsh-v0.2.2-rc.2          # PINNARE sempre; mai master/latest
-# opzionale se i tag sono firmati: git verify-tag dsh-v0.2.2-rc.2
-git checkout -B hardened/dsh-v0.2.2-rc.2
+git checkout dsh-v0.2.2-rc.5          # PINNARE sempre; mai master/latest
+# opzionale se i tag sono firmati: git verify-tag dsh-v0.2.2-rc.5
+git checkout -B hardened/dsh-v0.2.2-rc.5
 ```
 
 ### 3.3 Patch di rimozione: `harden.py` (fail-loud by design)

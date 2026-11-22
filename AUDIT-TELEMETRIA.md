@@ -18,7 +18,8 @@
 >   (`hardening/harden-egress.py`) — non più un semplice `enabled:false`;
 > - **default endpoint DeepSeek → loopback** (`hardening/harden-no-deepseek-default.py`),
 >   quindi `DSH_VERSION` è **pinnata** e non esiste più un `api.deepseek.com` di default.
-> Il tag di riferimento è `dsh-v0.2.2-rc.2`. Riassunto operativo e cosa resta
+> Il tag di riferimento è `dsh-v0.2.2-rc.5` (riverifica 2026-11-22: [`AUDIT-RC5.md`](AUDIT-RC5.md);
+> le evidenze qui raccolte si intendono sull'audit originario `dsh-v0.2.2-rc.2`). Riassunto operativo e cosa resta
 > (config LLM visibile, opt-in via env): [`EGRESS-ZERO.md`](EGRESS-ZERO.md). La
 > ri-applicazione è `bash hardening/APPLY.sh`. Il resto del documento resta valido
 > come **evidenze** e come base per l'**audit delle versioni future**.

@@ -14,11 +14,13 @@ _(strategia B: **neutralizzare**, non cancellare — vedi §1)_
 > creerebbe riferimenti pendenti alle configurazioni di default e rischi di boot non
 > testabili (vedi §3).
 >
-> Base: tag `dsh-v0.2.2-rc.2` (`ddac967`). Stage 1 = `hardening/harden.py` (validato
-> nel vault), Stage 2 = `hardening/harden-egress.py` (taglio canale C), Stage 3 =
-> `hardening/harden-no-deepseek-default.py` (default endpoint → loopback). Ri-applicabili con
-> `bash hardening/APPLY.sh` (il clone `./dsh/` è escluso da git; la patch pinnata è in
-> `hardening/patches/dsh-v0.2.2-rc.2.hardened.patch`).
+> Base: tag `dsh-v0.2.2-rc.5` (`9c2670d`; riverificato il 2026-11-22 su
+> rc.5 → `AUDIT-RC5.md`; audit originario su `dsh-v0.2.2-rc.2`). Stage 1 =
+> `hardening/harden.py` (validato nel vault), Stage 2 = `hardening/harden-egress.py`
+> (taglio canale C), Stage 3 = `hardening/harden-no-deepseek-default.py` (default
+> endpoint → loopback). Ri-applicabili con `bash hardening/APPLY.sh` (il clone
+> `./dsh/` è escluso da git; la patch pinnata è in
+> `hardening/patches/dsh-v0.2.2-rc.5.hardened.patch`).
 
 ## 1. Disinnescati nel sorgente (moduli mantenuti, resi inerti)
 
