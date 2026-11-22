@@ -48,7 +48,7 @@ WORKDIR /src
 COPY dsh /src
 COPY hardening /opt/hardening
 # Pin + hardening fail-loud (it stops if the structure changed => audit event).
-RUN git checkout --quiet "${DSH_PIN}" \
+RUN git checkout --force --quiet "${DSH_PIN}" \
  && git reset --hard --quiet "${DSH_PIN}" \
  && python3 /opt/hardening/harden.py \
  && python3 /opt/hardening/harden-egress.py \
