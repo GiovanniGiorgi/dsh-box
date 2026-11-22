@@ -231,10 +231,10 @@ cron/CI: output non vuoto ⇒ allarme. Il file va rigenerato **consapevolmente**
 
 Il rumore residuo (domini sconosciuti) può essere classificato da un LLM.
 **Vincolo del threat model: il codice analizzato non deve uscire.** Usare il
-modello locale già presente (`strix-halo @ 192.168.178.51:8000`, OpenAI-compat):
+modello locale già presente (endpoint OpenAI-compat, es. `http://<host-locale>:8000`):
 
 ```bash
-python3 - <<'PYGEN' | curl -s http://192.168.178.51:8000/v1/chat/completions -H 'Content-Type: application/json' -d @- \
+python3 - <<'PYGEN' | curl -s http://<host-locale>:8000/v1/chat/completions -H 'Content-Type: application/json' -d @- \
   | python3 -c 'import json,sys;print(json.load(sys.stdin)["choices"][0]["message"]["content"])'
 import json
 urls = open('/tmp/found.txt').read().split()
@@ -310,7 +310,7 @@ Dopo ogni aggiornamento del pacchetto `dsh`:
 | Upload avvenuti in passato | ✅ nessuno (0 eventi feedback su 152 log) |
 | Canale B | ✅ strutturalmente assente (profilo `web`) |
 | API DeepSeek | ✅ dirottata su decoy; `session-log-deepseek` spento |
-| Modelli | ✅ locali (provider `strix-halo`) |
+| Modelli | ✅ locali |
 | `DSH_VERSION` pinnata | ❌ ancora `latest` nel compose — **da fissare** |
 | Prune moduli/sed immagine | ⬜ opzionale, non applicata |
 | Egress default-deny | ⬜ non attivo |

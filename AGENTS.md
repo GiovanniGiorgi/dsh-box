@@ -268,7 +268,7 @@ moves only with `promote` after tests, so production never sees the unverified v
   evaluated, 2026-11-10). Today the whole build/promote flow is local
   (tags in the same host's Podman store, no registry). When it happens: a
   `registry:2` container is enough (Harbor is overkill); reuse `build.sh`'s
-  `IMAGE=` with a full name (e.g. `reg.lan:5000/dsh-box`), consistent with the
+  `IMAGE=` with a full name (e.g. `registry.example:5000/dsh-box`), consistent with the
   full-name invariant; with a registry the promotion becomes the **push of the
   :latest tag** (local tags are not global), and the version tag must be pushed
   BEFORE promote to preserve rollback; on the other machines pull +
