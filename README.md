@@ -30,6 +30,7 @@ Copy the whole project folder onto the server. It contains:
 | `Containerfile.browser` | Optional headless-browser variant (Chromium + fonts), layered on top of the canonical image |
 | `hardening/` | `harden.py` (removes telemetry A/B), `harden-egress.py` (cuts channel C), `harden-no-deepseek-default.py` (default → loopback), `fetch-dsh.sh`, `APPLY.sh`, `patches/` |
 | `EGRESS-ZERO.md` | What was removed/repointed, what remains (visible LLM config) and why |
+| `STATIC-SERVE.md` | Static pages served by the gate: symlinks, `.spa.caddy` per-SPA config, the shipped `static-serve` skill |
 | `dsh/` | Clone of the upstream source (pinned to `dsh-v0.2.2-rc.5`), **excluded from git**; this is the source of the hardened build |
 | `container/Caddyfile` | Password, Origin check, static pages (`/static-serve/`), forwarding to `dsh` |
 | `container/entrypoint.sh` | Starts `dsh`, captures its token, then starts Caddy |
@@ -249,68 +250,15 @@ Specific to Podman/Linux:
 
 ## Static pages (`/static-serve/`)
 
-Caddy serves the folder `DSH_STATIC_SERVE_DIR` (default `/data/static-serve`, inside the
-persistent `/data` volume; created at startup by the entrypoint) at
-`http(s)://<host>/static-serve/…`, behind the **same basic auth** as dsh. The intended
-use is the harness publishing pages it generates: write them under `/workspace` and
-drop a symlink (or a folder of symlinks) into the served folder:
+Caddy serves the folder `DSH_STATIC_SERVE_DIR` (default `/data/static-serve`, inside
+the persistent `/data` volume) at `http(s)://<host>/static-serve/…`, behind the same
+basic auth as dsh. The harness publishes pages and whole projects by dropping
+symlinks into it; SPAs with a router can declare a deep-link fallback with a
+per-app `.spa.caddy` file; a `static-serve` skill ships in the image (disabled) to
+teach the agent the whole flow.
 
-```bash
-# dentro il container, come utente dsh
-ln -s ../workspace/reports/r1 /data/static-serve/r1
-# poi apri http(s)://<host>/static-serve/r1/ (autenticati)
-```
-
-- Caddy follows symlinks; the target must exist **inside the container**: a link to
-  `/workspace` breaks (404, never a crash) if the container starts without that mount.
-- No `browse`: only known paths answer; anything unknown is 404. A directory URL
-  redirects to `…/` and serves its `index.html`.
-- The prefix is handled by Caddy **before** the catch-all that forwards to dsh: under
-  `/static-serve/` nothing reaches dsh anymore (the prefix was chosen precisely because
-  dsh does not use it).
-- Everything stays under the same password by design. A future public path (e.g.
-  `/public-serve/`) would need its own block **without** `basic_auth`: deliberate
-  choice, not implemented.
-
-### SPAs with router deep links (`.spa.caddy`)
-
-A static `file_server` 404s on reload of a client-side route
-(`/static-serve/mioapp/rotta/profonda`). Each SPA declares its own fallback with a
-per-app config file dropped next to its link — the Caddyfile does
-`import {$DSH_STATIC_SERVE_DIR}/*.spa.caddy` before the generic handler:
-
-```
-# /data/static-serve/mioapp.spa.caddy
-handle /static-serve/mioapp/* {
-	root * {$DSH_STATIC_SERVE_DIR}/mioapp
-	uri strip_prefix /static-serve/mioapp
-	try_files {path} /index.html
-	file_server
-}
-```
-
-Build the app with a matching base href (Angular: `--base-href /static-serve/mioapp/`).
-An empty glob is fine; a malformed file makes Caddy refuse to start (fail-loud).
-Caddy parses config **only at startup** (`admin off`), so adding/removing a
-`.spa.caddy` needs `systemctl --user restart container-ds-harness` (or
-`podman restart ds-harness`); plain symlinks never do. Alternatively build the SPA
-with hash routing (`withHashLocation()`): no file needed, `#/` in URLs.
-
-### The `static-serve` skill (shipped, disabled)
-
-The image carries `static-serve` at `/opt/dsh-skills/static-serve/SKILL.md`: it
-teaches the agent this whole mechanism (link, `.spa.caddy`, restart constraint,
-verification). dsh does not scan `/opt/dsh-skills`, so it is inactive until you
-enable it in the user skill root (live-watched, no dsh restart needed):
-
-```bash
-podman exec ds-harness sh -c 'mkdir -p /data/skills \
-  && ln -s /opt/dsh-skills/static-serve /data/skills/static-serve'
-```
-
-`cp -r` instead of `ln -s` also works if you want to edit the local copy; the link
-keeps it pinned to the image version. With a custom preset remember the usual rule:
-the preset must mount `dsh-skill-filesystem` + `dsh-tool-skill`.
+**Full reference: [STATIC-SERVE.md](STATIC-SERVE.md)** (publishing, `.spa.caddy`,
+enabling the skill, verification).
 
 ## Command sandbox
 
