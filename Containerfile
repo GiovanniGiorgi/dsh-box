@@ -119,6 +119,15 @@ RUN test -z "$(grep -rlE 'dsh-otel-collector|deepseeksvc' /opt/dsh --include='*.
 
 COPY container/Caddyfile /etc/caddy/Caddyfile
 COPY container/entrypoint.sh /usr/local/bin/docker-entrypoint
+
+# Skills shipped in the image, DISABLED by default: dsh does not scan
+# /opt/dsh-skills. Enable one per box by copying or linking it into the user
+# skill root (/data/skills, scanned by dsh-skill-filesystem, watched live):
+#   podman exec ds-harness sh -c 'mkdir -p /data/skills \
+#     && ln -s /opt/dsh-skills/static-serve /data/skills/static-serve'
+# A copy (cp -r) also works and can then be edited locally; the link keeps it
+# pinned to the image version and refreshed by every rebuild.
+COPY container/skills /opt/dsh-skills
 # Normalize line endings in case the files come from a Windows checkout.
 RUN sed -i 's/\r$//' /etc/caddy/Caddyfile /usr/local/bin/docker-entrypoint \
  && chmod 0755 /usr/local/bin/docker-entrypoint

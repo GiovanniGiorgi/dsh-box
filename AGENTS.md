@@ -39,8 +39,14 @@ browser ──► Caddy :8080 (password) ──► dsh 127.0.0.1:3080
 - Static pages: Caddy serves `DSH_STATIC_SERVE_DIR` (default `/data/static-serve`,
   created by the entrypoint, inside the `/data` volume) at `/static-serve/*` under the
   same basic auth, before the catch-all to dsh; the harness fills it with symlinks into
-  `/workspace`. No `browse`. A future `/public-serve/*` would need a block without
-  `basic_auth` (deliberately not implemented). See README "Static pages".
+  `/workspace`. No `browse`. Per-SPA deep-link fallbacks come from
+  `*.spa.caddy` files imported from that same folder (empty glob is fine; broken file
+  fails startup; adding one needs a container restart, `admin off`). A future
+  `/public-serve/*` would need a block without `basic_auth` (deliberately not
+  implemented). See README "Static pages".
+- Skills ship in the image at `/opt/dsh-skills` (COPY of `container/skills/`),
+  disabled by default: dsh scans `/data/skills`, so enable = link/copy from
+  `/opt/dsh-skills` into `/data/skills`. Currently ships `static-serve`.
 
 ## Files
 
@@ -55,6 +61,7 @@ browser ──► Caddy :8080 (password) ──► dsh 127.0.0.1:3080
 | `dsh/` | Clone of the upstream source (pinned to `dsh-v0.2.2-rc.2`), excluded from git; source of the hardened build |
 | `container/Caddyfile` | Caddy configuration (gate + `/static-serve/*` file_server); the `{$VAR}` are substituted at startup from the variables exported by the entrypoint |
 | `container/entrypoint.sh` | Startup and supervision of dsh and Caddy |
+| `container/skills/` | Skills shipped in the image (`static-serve`) -> `/opt/dsh-skills`, disabled by default |
 | `dsh.container` | Quadlet unit for the user's systemd |
 | `compose.yaml` | Alternative with `podman compose` |
 | `.env.example` | Variables: Caddy credentials (`AUTH_*`) and dsh configuration |

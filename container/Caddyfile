@@ -69,6 +69,13 @@
 			}
 		}
 
+		# Per-SPA overrides (optional): drop a file named <app>.spa.caddy in
+		# the served folder to give /static-serve/<app> an index.html fallback
+		# (try_files) for router deep links. An empty glob is fine; a broken
+		# file fails the startup loudly, by design. Restart the container
+		# after adding/removing one: Caddy parses at startup (admin is off).
+		import {$DSH_STATIC_SERVE_DIR}/*.spa.caddy
+
 		# Pagine statiche prodotte dall'harness: la cartella (default
 		# /data/static-serve, dentro il volume /data) contiene file o link
 		# simbolici a pagine/cartelle di /workspace. Stessa basic auth del

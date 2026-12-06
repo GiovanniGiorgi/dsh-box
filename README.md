@@ -272,6 +272,46 @@ ln -s ../workspace/reports/r1 /data/static-serve/r1
   `/public-serve/`) would need its own block **without** `basic_auth`: deliberate
   choice, not implemented.
 
+### SPAs with router deep links (`.spa.caddy`)
+
+A static `file_server` 404s on reload of a client-side route
+(`/static-serve/mioapp/rotta/profonda`). Each SPA declares its own fallback with a
+per-app config file dropped next to its link — the Caddyfile does
+`import {$DSH_STATIC_SERVE_DIR}/*.spa.caddy` before the generic handler:
+
+```
+# /data/static-serve/mioapp.spa.caddy
+handle /static-serve/mioapp/* {
+	root * {$DSH_STATIC_SERVE_DIR}/mioapp
+	uri strip_prefix /static-serve/mioapp
+	try_files {path} /index.html
+	file_server
+}
+```
+
+Build the app with a matching base href (Angular: `--base-href /static-serve/mioapp/`).
+An empty glob is fine; a malformed file makes Caddy refuse to start (fail-loud).
+Caddy parses config **only at startup** (`admin off`), so adding/removing a
+`.spa.caddy` needs `systemctl --user restart container-ds-harness` (or
+`podman restart ds-harness`); plain symlinks never do. Alternatively build the SPA
+with hash routing (`withHashLocation()`): no file needed, `#/` in URLs.
+
+### The `static-serve` skill (shipped, disabled)
+
+The image carries `static-serve` at `/opt/dsh-skills/static-serve/SKILL.md`: it
+teaches the agent this whole mechanism (link, `.spa.caddy`, restart constraint,
+verification). dsh does not scan `/opt/dsh-skills`, so it is inactive until you
+enable it in the user skill root (live-watched, no dsh restart needed):
+
+```bash
+podman exec ds-harness sh -c 'mkdir -p /data/skills \
+  && ln -s /opt/dsh-skills/static-serve /data/skills/static-serve'
+```
+
+`cp -r` instead of `ln -s` also works if you want to edit the local copy; the link
+keeps it pinned to the image version. With a custom preset remember the usual rule:
+the preset must mount `dsh-skill-filesystem` + `dsh-tool-skill`.
+
 ## Command sandbox
 
 `dsh` confines the agent's commands with Landlock, which requires a kernel 5.13 or later with Landlock enabled:
