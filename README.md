@@ -30,7 +30,7 @@ Copy the whole project folder onto the server. It contains:
 | `Containerfile.browser` | Optional headless-browser variant (Chromium + fonts), layered on top of the canonical image |
 | `hardening/` | `harden.py` (removes telemetry A/B), `harden-egress.py` (cuts channel C), `harden-no-deepseek-default.py` (default → loopback), `fetch-dsh.sh`, `APPLY.sh`, `patches/` |
 | `EGRESS-ZERO.md` | What was removed/repointed, what remains (visible LLM config) and why |
-| `STATIC-SERVE.md` | Static pages served by the gate: symlinks, `.spa.caddy` per-SPA config, the shipped `static-serve` skill |
+| `STATIC-SERVE.md` | Static pages served by the gate: symlinks, `.spa.caddy` per-SPA config, agent publishing via the `dsh-serve` plugin |
 | `dsh/` | Clone of the upstream source (pinned to `dsh-v0.2.2-rc.5`), **excluded from git**; this is the source of the hardened build |
 | `container/Caddyfile` | Password, Origin check, static pages (`/static-serve/`), forwarding to `dsh` |
 | `container/entrypoint.sh` | Starts `dsh`, captures its token, then starts Caddy |
@@ -254,11 +254,12 @@ Caddy serves the folder `DSH_STATIC_SERVE_DIR` (default `/data/static-serve`, in
 the persistent `/data` volume) at `http(s)://<host>/static-serve/…`, behind the same
 basic auth as dsh. The harness publishes pages and whole projects by dropping
 symlinks into it; SPAs with a router can declare a deep-link fallback with a
-per-app `.spa.caddy` file; a `static-serve` skill ships in the image (disabled) to
-teach the agent the whole flow.
+per-app `.spa.caddy` file. For agents, the
+[`dsh-serve`](https://github.com/GiovanniGiorgi/dsh-serve) plugin exposes the same
+publishing as sandbox-safe tools (`static_serve_link/unlink/list`).
 
 **Full reference: [STATIC-SERVE.md](STATIC-SERVE.md)** (publishing, `.spa.caddy`,
-enabling the skill, verification).
+the [`dsh-serve`](https://github.com/GiovanniGiorgi/dsh-serve) plugin, verification).
 
 ## Command sandbox
 

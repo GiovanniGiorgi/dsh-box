@@ -71,27 +71,18 @@ systemctl --user restart container-ds-harness     # or: podman restart ds-harnes
 Alternative with zero Caddy involvement: hash routing (`withHashLocation()` in
 Angular, base href ending in `#/`) — no file, no restart, `#/` in the URLs.
 
-## The `static-serve` skill (shipped in the image, disabled)
+## Publishing from an agent session
 
-The image carries a skill that teaches the agent this whole mechanism (link,
-`.spa.caddy`, base href, restart constraint, honest verification):
-
-- **where**: `/opt/dsh-skills/static-serve/SKILL.md` (COPY of
-  `container/skills/`);
-- **state**: disabled by default — dsh scans `/data/skills`, not `/opt/dsh-skills`;
-- **enable** (from the host, once; the skills watcher picks it up live, no dsh
-  restart needed):
-
-```bash
-podman exec ds-harness sh -c 'mkdir -p /data/skills \
-  && ln -s /opt/dsh-skills/static-serve /data/skills/static-serve'
-```
-
-`cp -r` instead of `ln -s` also works and lets you edit the local copy; the link
-keeps it pinned to the image version, refreshed by every rebuild. To disable:
-remove the entry from `/data/skills`. With a custom agent preset remember the
-standing rule: the preset must mount `dsh-skill-filesystem` + `dsh-tool-skill`
-(the `standard` preset already inherits them).
+The served folder lives outside the session workspace, so a `workspace-write`
+session cannot `ln -s` into it with its own tools (Full access would be the
+blunt alternative). The companion plugin
+[`dsh-serve`](https://github.com/GiovanniGiorgi/dsh-serve) provides the narrow,
+sandbox-aware way: `static_serve_link`, `static_serve_unlink` and
+`static_serve_list` accept only targets that resolve inside the folders the
+calling session may actually write, and probe the published path unauthenticated
+(401 routed / 404 not served). Install it from that repo; the defaults match
+this box. Serving itself is unchanged: whatever is in the folder — by hand or
+by plugin — is served as described above, with or without the plugin installed.
 
 ## Verifying
 

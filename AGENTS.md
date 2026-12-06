@@ -44,9 +44,10 @@ browser ──► Caddy :8080 (password) ──► dsh 127.0.0.1:3080
   fails startup; adding one needs a container restart, `admin off`). A future
   `/public-serve/*` would need a block without `basic_auth` (deliberately not
   implemented). Full reference: `STATIC-SERVE.md`.
-- Skills ship in the image at `/opt/dsh-skills` (COPY of `container/skills/`),
-  disabled by default: dsh scans `/data/skills`, so enable = link/copy from
-  `/opt/dsh-skills` into `/data/skills`. Currently ships `static-serve`.
+- Agent-side publishing is NOT shipped here: the companion plugin
+  [`dsh-serve`](https://github.com/GiovanniGiorgi/dsh-serve) provides
+  `static_serve_link/unlink/list` (sandbox-aware symlink management). dsh-box
+  serves the folder either way; the plugin is optional and installed separately.
 
 ## Files
 
@@ -57,12 +58,11 @@ browser ──► Caddy :8080 (password) ──► dsh 127.0.0.1:3080
 | `Containerfile.browser` | Opt-in variant on top of the canonical image: Debian Chromium + fonts + the `/usr/local/bin/chromium-headless` wrapper |
 | `Containerfile.npm` | Soft: Node slim base, Caddy copied from the official image, dsh from npm in `/opt/dsh`, telemetry disabled via env only |
 | `hardening/` | `harden.py`, `harden-egress.py`, `harden-no-deepseek-default.py` (Stage 1-3), `fetch-dsh.sh`, `APPLY.sh`, `diff-audit.sh`, `patches/` |
-| `STATIC-SERVE.md` | Full reference for the static-pages mechanism (publishing, `.spa.caddy`, skill enablement) |
+| `STATIC-SERVE.md` | Full reference for the static-pages mechanism (publishing, `.spa.caddy`, agent-side plugin) |
 | `EGRESS-ZERO.md` | Security state: what was removed/repointed and what remains (visible LLM config) |
 | `dsh/` | Clone of the upstream source (pinned to `dsh-v0.2.2-rc.2`), excluded from git; source of the hardened build |
 | `container/Caddyfile` | Caddy configuration (gate + `/static-serve/*` file_server); the `{$VAR}` are substituted at startup from the variables exported by the entrypoint |
 | `container/entrypoint.sh` | Startup and supervision of dsh and Caddy |
-| `container/skills/` | Skills shipped in the image (`static-serve`) -> `/opt/dsh-skills`, disabled by default |
 | `dsh.container` | Quadlet unit for the user's systemd |
 | `compose.yaml` | Alternative with `podman compose` |
 | `.env.example` | Variables: Caddy credentials (`AUTH_*`) and dsh configuration |
