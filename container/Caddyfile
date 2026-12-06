@@ -69,6 +69,16 @@
 			}
 		}
 
+		# Pagine statiche prodotte dall'harness: la cartella (default
+		# /data/static-serve, dentro il volume /data) contiene file o link
+		# simbolici a pagine/cartelle di /workspace. Stessa basic auth del
+		# resto del sito; niente `browse`: si raggiunge solo via link.
+		handle /static-serve/* {
+			root * {$DSH_STATIC_SERVE_DIR}
+			uri strip_prefix /static-serve
+			file_server
+		}
+
 		handle {
 			import dsh_upstream
 		}

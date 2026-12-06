@@ -31,7 +31,7 @@ Copy the whole project folder onto the server. It contains:
 | `hardening/` | `harden.py` (removes telemetry A/B), `harden-egress.py` (cuts channel C), `harden-no-deepseek-default.py` (default → loopback), `fetch-dsh.sh`, `APPLY.sh`, `patches/` |
 | `EGRESS-ZERO.md` | What was removed/repointed, what remains (visible LLM config) and why |
 | `dsh/` | Clone of the upstream source (pinned to `dsh-v0.2.2-rc.5`), **excluded from git**; this is the source of the hardened build |
-| `container/Caddyfile` | Password, Origin check, forwarding to `dsh` |
+| `container/Caddyfile` | Password, Origin check, static pages (`/static-serve/`), forwarding to `dsh` |
 | `container/entrypoint.sh` | Starts `dsh`, captures its token, then starts Caddy |
 | `dsh.container` | Quadlet unit to run it as a systemd service |
 | `compose.yaml` | For `podman compose` / podman-compose |
@@ -246,6 +246,31 @@ Specific to Podman/Linux:
 
 - **Firewall.** With rootless Podman, published ports go through the host firewall. To open 8080 to the LAN with firewalld: `sudo firewall-cmd --permanent --add-port=8080/tcp && sudo firewall-cmd --reload`. If the proxy is on the same host and you do not need the LAN, publish locally only: `-p 127.0.0.1:8080:8080`.
 - **Ports below 1024** (only if you have Caddy do HTTPS with `SITE_ADDRESS=domain`): from rootless you need `sudo sysctl net.ipv4.ip_unprivileged_port_start=80` (persistent in `/etc/sysctl.d/`) or Podman as root.
+
+## Static pages (`/static-serve/`)
+
+Caddy serves the folder `DSH_STATIC_SERVE_DIR` (default `/data/static-serve`, inside the
+persistent `/data` volume; created at startup by the entrypoint) at
+`http(s)://<host>/static-serve/…`, behind the **same basic auth** as dsh. The intended
+use is the harness publishing pages it generates: write them under `/workspace` and
+drop a symlink (or a folder of symlinks) into the served folder:
+
+```bash
+# dentro il container, come utente dsh
+ln -s ../workspace/reports/r1 /data/static-serve/r1
+# poi apri http(s)://<host>/static-serve/r1/ (autenticati)
+```
+
+- Caddy follows symlinks; the target must exist **inside the container**: a link to
+  `/workspace` breaks (404, never a crash) if the container starts without that mount.
+- No `browse`: only known paths answer; anything unknown is 404. A directory URL
+  redirects to `…/` and serves its `index.html`.
+- The prefix is handled by Caddy **before** the catch-all that forwards to dsh: under
+  `/static-serve/` nothing reaches dsh anymore (the prefix was chosen precisely because
+  dsh does not use it).
+- Everything stays under the same password by design. A future public path (e.g.
+  `/public-serve/`) would need its own block **without** `basic_auth`: deliberate
+  choice, not implemented.
 
 ## Command sandbox
 

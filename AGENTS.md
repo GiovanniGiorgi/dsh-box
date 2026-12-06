@@ -36,6 +36,11 @@ browser ──► Caddy :8080 (password) ──► dsh 127.0.0.1:3080
   `Secure` when traffic is HTTPS.
 - dsh listens on loopback only: never expose its port. Caddy forwards with
   `Host: 127.0.0.1:3080`, which is why dsh does not need `--trusted-host`.
+- Static pages: Caddy serves `DSH_STATIC_SERVE_DIR` (default `/data/static-serve`,
+  created by the entrypoint, inside the `/data` volume) at `/static-serve/*` under the
+  same basic auth, before the catch-all to dsh; the harness fills it with symlinks into
+  `/workspace`. No `browse`. A future `/public-serve/*` would need a block without
+  `basic_auth` (deliberately not implemented). See README "Static pages".
 
 ## Files
 
@@ -48,7 +53,7 @@ browser ──► Caddy :8080 (password) ──► dsh 127.0.0.1:3080
 | `hardening/` | `harden.py`, `harden-egress.py`, `harden-no-deepseek-default.py` (Stage 1-3), `fetch-dsh.sh`, `APPLY.sh`, `diff-audit.sh`, `patches/` |
 | `EGRESS-ZERO.md` | Security state: what was removed/repointed and what remains (visible LLM config) |
 | `dsh/` | Clone of the upstream source (pinned to `dsh-v0.2.2-rc.2`), excluded from git; source of the hardened build |
-| `container/Caddyfile` | Caddy configuration; the `{$VAR}` are substituted at startup from the variables exported by the entrypoint |
+| `container/Caddyfile` | Caddy configuration (gate + `/static-serve/*` file_server); the `{$VAR}` are substituted at startup from the variables exported by the entrypoint |
 | `container/entrypoint.sh` | Startup and supervision of dsh and Caddy |
 | `dsh.container` | Quadlet unit for the user's systemd |
 | `compose.yaml` | Alternative with `podman compose` |
@@ -116,9 +121,13 @@ error ("permission denied").
 
 ```bash
 SITE_ADDRESS='dsh.example.com, :8080' AUTH_USER=admin AUTH_PASSWORD_HASH='$2a$14$x' \
-DSH_LAUNCH_TOKEN=t XDG_DATA_HOME="$(mktemp -d)" \
+DSH_LAUNCH_TOKEN=t DSH_STATIC_SERVE_DIR=/data/static-serve XDG_DATA_HOME="$(mktemp -d)" \
   caddy validate --config container/Caddyfile --adapter caddyfile   # → "Valid configuration"
 ```
+
+(On a machine without the `caddy` binary, e.g. the dev host, run the same validate and
+the functional test inside the image itself: `podman run --rm --entrypoint caddy …`
+and `--userns=keep-id:uid=1000,gid=1000` for the mount to be readable.)
 
 ### 3. End-to-end functional test of the gate (fake dsh)
 
@@ -148,8 +157,11 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.HTTPServer(('127.0.0.1', 13080), H).serve_forever()
 PYFAKEEOF
 python3 "$d/fake-dsh.py" & fake_pid=$!
+mkdir -p "$d/serve/prova" "$d/ws"; echo CIAO > "$d/serve/prova/hello.html"
+ln -s ../ws/page.html "$d/serve/link.html"; echo PAGINA > "$d/ws/page.html"
 SITE_ADDRESS=':18081' AUTH_USER=admin AUTH_PASSWORD_HASH="$(caddy hash-password --plaintext test)" \
-DSH_LAUNCH_TOKEN=LAUNCH123 XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" \
+DSH_LAUNCH_TOKEN=LAUNCH123 DSH_STATIC_SERVE_DIR="$d/serve" \
+XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" \
   caddy start --config "$d/Caddyfile.test" --adapter caddyfile
 sleep 1; B=http://localhost:18081
 ```
@@ -166,6 +178,11 @@ Probes and expected outcomes:
 | `-u admin:test "$B/?token=TESTTOKEN"` | body `authenticated` |
 | `-u admin:test -D- -o /dev/null -H 'X-Forwarded-Proto: https' "$B/?token=TESTTOKEN"` \| `grep -i '^set-cookie'` | ends with `; Secure` |
 | `-u admin:test -o /dev/null -w '%header{Location}\n' $B/login` | `/?token=LAUNCH123` (302) |
+| `-o /dev/null -w '%{http_code}\n' $B/static-serve/prova/hello.html` (no auth) | 401 |
+| `-u admin:test $B/static-serve/prova/hello.html` | body `CIAO` |
+| `-u admin:test $B/static-serve/link.html` | body `PAGINA` (symlink followed) |
+| `-u admin:test -o /dev/null -w '%{http_code}\n' $B/static-serve/` | 404 (no `browse`) |
+| `-u admin:test -o /dev/null -w '%{http_code}\n' -H 'Origin: https://evil.example' $B/static-serve/prova/hello.html` | 403 |
 
 **Manual teardown**: `caddy stop` does NOT work with this configuration
 (`admin off` does not expose the admin endpoint); terminate the Caddy under test

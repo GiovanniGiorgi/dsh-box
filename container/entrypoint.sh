@@ -20,6 +20,13 @@ if [[ -z "${AUTH_PASSWORD_HASH:-}" ]]; then
 fi
 export AUTH_PASSWORD_HASH
 
+# --- Static pages -------------------------------------------------------------
+# Caddy serves this folder at /static-serve/* (same basic auth as dsh). It
+# lives under /data, so it survives rebuilds and upgrades; the harness fills
+# it with symlinks to pages generated under /workspace.
+export DSH_STATIC_SERVE_DIR="${DSH_STATIC_SERVE_DIR:-/data/static-serve}"
+mkdir -p "$DSH_STATIC_SERVE_DIR"
+
 # --- dsh web arguments ------------------------------------------------------
 # No --trusted-host: Caddy forwards every request with Host 127.0.0.1:3080.
 dsh_args=(web --no-open --port "$DSH_INTERNAL_PORT")
