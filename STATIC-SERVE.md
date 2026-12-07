@@ -11,7 +11,7 @@ a pointer here.
 |---|---|---|
 | Served folder | `DSH_STATIC_SERVE_DIR`, default `/data/static-serve` (inside the `/data` volume → survives rebuilds/upgrades; created by the entrypoint at startup) | the only folder exposed; Caddy serves it at `/static-serve/…` |
 | Content | symlinks inside the served folder, usually pointing at `/workspace/…` | what you publish, without copying build outputs |
-| Per-SPA config | `<app>.spa.caddy` files inside the served folder | optional deep-link fallback for router-based apps (see below) |
+| SPA routing | hash routing in the app build (convention); `<app>.spa.caddy` as advanced fallback | deep links survive reload without touching the gate (see below) |
 | Gate | the site's existing `basic_auth` + Origin check | applies to static paths exactly as to dsh |
 
 The URL mirrors the link name: link `report-xyz` →
@@ -27,24 +27,44 @@ Generate under `/workspace`, then link (use **relative** targets so they resolve
 inside the container and survive host path changes):
 
 ```bash
-# inside the container (dsh user)
-ln -s ../workspace/reports/report-2026-12 /data/static-serve/report-2026-12
-ln -s ../workspace/site/index.html /data/static-serve/status.html   # single files work too
+# inside the container (dsh user). Relative targets resolve FROM the link's own
+# folder (/data/static-serve), so two levels up reach /workspace:
+ln -s ../../workspace/reports/report-2026-12 /data/static-serve/report-2026-12
+ln -s ../../workspace/site/index.html /data/static-serve/status.html   # single files work too
 ```
 
 No restart is ever needed for plain symlinks. If the container starts without
 the `/workspace` mount, the links dangle: 404, never a crash.
 
-## SPAs with router deep links (`.spa.caddy`)
+## SPAs with a router
 
 A plain `file_server` 404s on reload of a client-side route
-(`/static-serve/mioapp/rotta/profonda`). Two things fix that, both belonging to
-the project, not to the gate:
+(`/static-serve/mioapp/rotta/profonda`). The convention here is **hash
+routing**: the client keeps its routes after `#`, so the server only ever sees
+`/static-serve/mioapp/` and serves `index.html`. No gate configuration, no
+restart, ever.
 
-1. **base href at build time**, matching the public path — Angular:
-   `ng build --base-href /static-serve/mioapp/`
-2. **a per-app config file** dropped next to the link; the Caddyfile does
-   `import {$DSH_STATIC_SERVE_DIR}/*.spa.caddy` before the generic handler:
+Two build-time pieces (both in the project, not in the gate):
+
+1. **hash strategy — one line of code** (it is NOT enabled by the base href):
+   ```ts
+   // app.config.ts
+   provideRouter(routes, withHashLocation())
+   // legacy NgModule: RouterModule.forRoot(routes, { useHash: true })
+   ```
+   Once registered, every `routerLink` the app generates emits `#/…` on its own.
+2. **base href at build time**, because the assets (js/css/img) still live under
+   the public path:
+   ```bash
+   ng build --base-href /static-serve/mioapp/
+   ```
+   The published URL becomes `…/static-serve/mioapp/#/rotta/profonda`.
+
+### Advanced: clean URLs via `.spa.caddy` (needs a restart)
+
+If an app cannot use hash routing, the fallback is a per-app Caddy import:
+drop `<app-folder>.spa.caddy` next to the link (the Caddyfile does
+`import {$DSH_STATIC_SERVE_DIR}/*.spa.caddy` before the generic handler):
 
 ```
 # /data/static-serve/mioapp.spa.caddy
@@ -56,20 +76,11 @@ handle /static-serve/mioapp/* {
 }
 ```
 
-Rules: one file per app, named `<app-folder>.spa.caddy`; the folder must be
-linked into `/data/static-serve` as above; an empty glob is a no-op; a malformed
-file makes Caddy **refuse to start** (fail-loud) — double-check braces.
-
-Caddy parses its configuration **only at startup** (`admin off` is a security
-choice of the gate), so adding/removing a `.spa.caddy` requires a restart from
-the host:
-
-```bash
-systemctl --user restart container-ds-harness     # or: podman restart ds-harness
-```
-
-Alternative with zero Caddy involvement: hash routing (`withHashLocation()` in
-Angular, base href ending in `#/`) — no file, no restart, `#/` in the URLs.
+Rules: one file per app; an empty glob is a no-op; a malformed file makes Caddy
+**refuse to start** (fail-loud). Caddy parses configuration **only at startup**
+(`admin off` is a security choice of the gate), so adding/removing one requires
+`systemctl --user restart container-ds-harness` (or `podman restart ds-harness`)
+from the host.
 
 ## Publishing from an agent session
 

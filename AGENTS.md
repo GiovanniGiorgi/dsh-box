@@ -39,10 +39,10 @@ browser ──► Caddy :8080 (password) ──► dsh 127.0.0.1:3080
 - Static pages: Caddy serves `DSH_STATIC_SERVE_DIR` (default `/data/static-serve`,
   created by the entrypoint, inside the `/data` volume) at `/static-serve/*` under the
   same basic auth, before the catch-all to dsh; the harness fills it with symlinks into
-  `/workspace`. No `browse`. Per-SPA deep-link fallbacks come from
-  `*.spa.caddy` files imported from that same folder (empty glob is fine; broken file
-  fails startup; adding one needs a container restart, `admin off`). A future
-  `/public-serve/*` would need a block without `basic_auth` (deliberately not
+  `/workspace`. No `browse`. SPAs use hash routing by convention (build-time, zero gate
+  config); `*.spa.caddy` files remain as an advanced clean-URL fallback (empty glob is
+  fine; broken file fails startup; adding one needs a container restart, `admin off`).
+  A future `/public-serve/*` would need a block without `basic_auth` (deliberately not
   implemented). Full reference: `STATIC-SERVE.md`.
 - Agent-side publishing is NOT shipped here: the companion plugin
   [`dsh-serve`](https://github.com/GiovanniGiorgi/dsh-serve) provides
@@ -58,7 +58,7 @@ browser ──► Caddy :8080 (password) ──► dsh 127.0.0.1:3080
 | `Containerfile.browser` | Opt-in variant on top of the canonical image: Debian Chromium + fonts + the `/usr/local/bin/chromium-headless` wrapper |
 | `Containerfile.npm` | Soft: Node slim base, Caddy copied from the official image, dsh from npm in `/opt/dsh`, telemetry disabled via env only |
 | `hardening/` | `harden.py`, `harden-egress.py`, `harden-no-deepseek-default.py` (Stage 1-3), `fetch-dsh.sh`, `APPLY.sh`, `diff-audit.sh`, `patches/` |
-| `STATIC-SERVE.md` | Full reference for the static-pages mechanism (publishing, `.spa.caddy`, agent-side plugin) |
+| `STATIC-SERVE.md` | Full reference for the static-pages mechanism (publishing, SPA hash routing, agent-side plugin) |
 | `EGRESS-ZERO.md` | Security state: what was removed/repointed and what remains (visible LLM config) |
 | `dsh/` | Clone of the upstream source (pinned to `dsh-v0.2.2-rc.2`), excluded from git; source of the hardened build |
 | `container/Caddyfile` | Caddy configuration (gate + `/static-serve/*` file_server); the `{$VAR}` are substituted at startup from the variables exported by the entrypoint |
