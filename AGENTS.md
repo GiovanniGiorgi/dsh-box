@@ -39,11 +39,11 @@ browser ──► Caddy :8080 (password) ──► dsh 127.0.0.1:3080
 - Static pages: Caddy serves `DSH_STATIC_SERVE_DIR` (default `/data/static-serve`,
   created by the entrypoint, inside the `/data` volume) at `/static-serve/*` under the
   same basic auth, before the catch-all to dsh; the harness fills it with symlinks into
-  `/workspace`. No `browse`. SPAs use hash routing by convention (build-time, zero gate
-  config); `*.spa.caddy` files remain as an advanced clean-URL fallback (empty glob is
-  fine; broken file fails startup; adding one needs a container restart, `admin off`).
-  A future `/public-serve/*` would need a block without `basic_auth` (deliberately not
-  implemented). Full reference: `STATIC-SERVE.md`.
+  `/workspace`. No `browse`. SPAs use hash routing (a build-time choice in the app,
+  e.g. Angular `withHashLocation()`). The gate's configuration comes exclusively from
+  the image; the served folder is data only. A future `/public-serve/*` would need a
+  block without `basic_auth` (deliberately not implemented). Full reference:
+  `STATIC-SERVE.md`.
 - Agent-side publishing is NOT shipped here: the companion plugin
   [`dsh-serve`](https://github.com/GiovanniGiorgi/dsh-serve) provides
   `static_serve_link/unlink/list` (sandbox-aware symlink management). dsh-box

@@ -11,7 +11,7 @@ a pointer here.
 |---|---|---|
 | Served folder | `DSH_STATIC_SERVE_DIR`, default `/data/static-serve` (inside the `/data` volume → survives rebuilds/upgrades; created by the entrypoint at startup) | the only folder exposed; Caddy serves it at `/static-serve/…` |
 | Content | symlinks inside the served folder, usually pointing at `/workspace/…` | what you publish, without copying build outputs |
-| SPA routing | hash routing in the app build (convention); `<app>.spa.caddy` as advanced fallback | deep links survive reload without touching the gate (see below) |
+| SPA routing | hash routing in the app build | deep links survive reload without touching the gate (see below) |
 | Gate | the site's existing `basic_auth` + Origin check | applies to static paths exactly as to dsh |
 
 The URL mirrors the link name: link `report-xyz` →
@@ -60,27 +60,8 @@ Two build-time pieces (both in the project, not in the gate):
    ```
    The published URL becomes `…/static-serve/mioapp/#/rotta/profonda`.
 
-### Advanced: clean URLs via `.spa.caddy` (needs a restart)
-
-If an app cannot use hash routing, the fallback is a per-app Caddy import:
-drop `<app-folder>.spa.caddy` next to the link (the Caddyfile does
-`import {$DSH_STATIC_SERVE_DIR}/*.spa.caddy` before the generic handler):
-
-```
-# /data/static-serve/mioapp.spa.caddy
-handle /static-serve/mioapp/* {
-	root * {$DSH_STATIC_SERVE_DIR}/mioapp
-	uri strip_prefix /static-serve/mioapp
-	try_files {path} /index.html
-	file_server
-}
-```
-
-Rules: one file per app; an empty glob is a no-op; a malformed file makes Caddy
-**refuse to start** (fail-loud). Caddy parses configuration **only at startup**
-(`admin off` is a security choice of the gate), so adding/removing one requires
-`systemctl --user restart container-ds-harness` (or `podman restart ds-harness`)
-from the host.
+The gate's configuration comes exclusively from the image; the served folder is
+data only.
 
 ## Publishing from an agent session
 
@@ -100,7 +81,7 @@ by plugin — is served as described above, with or without the plugin installed
 - From inside the container, unauthenticated:
   `curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/static-serve/<name>/`
   → `401` means the path is routed through the gate; `404` means Caddy is not
-  serving that name (missing link, or a `.spa.caddy` added without restart).
+  serving that name (missing or dangling link).
 - `403` on a request carrying another site's `Origin:` header is the cross-site
   guard working, not a bug.
 - The real check (content, styles, router) belongs to an authenticated browser:

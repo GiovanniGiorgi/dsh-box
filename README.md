@@ -30,7 +30,7 @@ Copy the whole project folder onto the server. It contains:
 | `Containerfile.browser` | Optional headless-browser variant (Chromium + fonts), layered on top of the canonical image |
 | `hardening/` | `harden.py` (removes telemetry A/B), `harden-egress.py` (cuts channel C), `harden-no-deepseek-default.py` (default → loopback), `fetch-dsh.sh`, `APPLY.sh`, `patches/` |
 | `EGRESS-ZERO.md` | What was removed/repointed, what remains (visible LLM config) and why |
-| `STATIC-SERVE.md` | Static pages served by the gate: symlinks, SPA hash routing (`.spa.caddy` as advanced option), agent publishing via the `dsh-serve` plugin |
+| `STATIC-SERVE.md` | Static pages served by the gate: symlinks, SPA hash routing, agent publishing via the `dsh-serve` plugin |
 | `dsh/` | Clone of the upstream source (pinned to `dsh-v0.2.2-rc.5`), **excluded from git**; this is the source of the hardened build |
 | `container/Caddyfile` | Password, Origin check, static pages (`/static-serve/`), forwarding to `dsh` |
 | `container/entrypoint.sh` | Starts `dsh`, captures its token, then starts Caddy |
@@ -254,7 +254,7 @@ Caddy serves the folder `DSH_STATIC_SERVE_DIR` (default `/data/static-serve`, in
 the persistent `/data` volume) at `http(s)://<host>/static-serve/…`, behind the same
 basic auth as dsh. The harness publishes pages and whole projects by dropping
 symlinks into it; SPAs with a router use hash routing (a build-time choice,
-zero gate configuration); a per-app `.spa.caddy` fallback exists for clean URLs.
+zero gate configuration; nothing in the served folder is ever Caddy config).
 For agents, the
 [`dsh-serve`](https://github.com/GiovanniGiorgi/dsh-serve) plugin exposes the same
 publishing as sandbox-safe tools (`static_serve_link/unlink/list`).
